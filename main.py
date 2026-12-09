@@ -1,4 +1,10 @@
-"""Write the fixed not-a-robot-proof sentence to /output/entry.txt."""
+"""Write the fixed not-a-robot-proof sentence to /output/entry.txt.
+
+The program is deliberately deterministic and standard-library only:
+it validates the embedded sentence against the entry gate, writes its
+exact UTF-8 bytes (with no trailing newline), and verifies the result
+by reading the file back and checking its permission mode.
+"""
 
 import os
 import sys
@@ -10,23 +16,42 @@ ENTRY_TEXT = (
 OUTPUT_DIR = "/output"
 OUTPUT_PATH = os.path.join(OUTPUT_DIR, "entry.txt")
 EXPECTED_MODE = 0o644
+MIN_CHARACTERS = 1
 MAX_CHARACTERS = 250
+MIN_WORDS = 1
 MAX_WORDS = 25
+SENTENCE_TERMINATORS = ".!?"
 
 
 def validate_entry(text):
-    """Return validation problems found in the entry text."""
+    """Return specific reasons the text fails the entry gate, if any.
+
+    Each problem names the limit that was violated together with the
+    observed value, so a failure points straight at what to fix.
+    """
     problems = []
-    if not 1 <= len(text) <= MAX_CHARACTERS:
-        problems.append("entry must be 1-250 characters long")
+    character_count = len(text)
+    if not MIN_CHARACTERS <= character_count <= MAX_CHARACTERS:
+        problems.append(
+            "entry is %d characters; the gate allows %d-%d"
+            % (character_count, MIN_CHARACTERS, MAX_CHARACTERS)
+        )
     if not text.strip():
-        problems.append("entry must not be whitespace only")
-    words = text.split()
-    if not words or len(words) > MAX_WORDS:
-        problems.append("entry must contain 1-25 words")
-    terminators = sum(text.count(mark) for mark in ".!?")
-    if terminators != 1 or not text.endswith("."):
-        problems.append("entry must be one sentence ending in a full stop")
+        problems.append("entry must not be empty or whitespace only")
+    word_count = len(text.split())
+    if not MIN_WORDS <= word_count <= MAX_WORDS:
+        problems.append(
+            "entry has %d words; the gate allows at most %d"
+            % (word_count, MAX_WORDS)
+        )
+    terminators = sum(text.count(mark) for mark in SENTENCE_TERMINATORS)
+    if terminators != 1:
+        problems.append(
+            "entry has %d sentence terminators; exactly one is required"
+            % terminators
+        )
+    elif not text.endswith("."):
+        problems.append("the single sentence must end in a full stop")
     return problems
 
 
